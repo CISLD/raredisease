@@ -3,6 +3,30 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## kisld fork (branch kisld-3.1.2)
+
+Local commits carried on top of upstream 3.1.2, replayed from the 2.6-era fork:
+
+### `Added`
+
+- Parabricks DeepVariant (pbrun 4.5.1-1) as an additional variant caller (`variant_caller = "parabricks_deepvariant"`)
+- GATK contamination check for WES/WGS samples (`run_contamination`, `contamination_sites`, `contamination_sites_tbi`), shown in MultiQC alongside VerifyBamID2
+
+### `Changed`
+
+- `custom_config_base` vendored to `/home/Software/configs/nfcore_configs` so job launches survive GitHub outages
+- Gens widened from genomes to genomes and exomes. Upstream gates it on
+  `analysis_type == "wgs"` because exome coverage is sparse and capture-biased.
+  This site has a dedicated 32+32 sample **exome** Gens panel of normals, already
+  referenced by `params/raredisease_gpu3.1_wes.json` (`gens_pon_male`,
+  `gens_pon_female`, `gens_interval_list`), which corrects for that and which the
+  hardcoded condition made unreachable. `skip_tools = gens` is still the way to
+  turn it off, and a site without an exome panel should use it.
+
+### `Fixed`
+
+- `CALL_SNV` was called with `val_skip_split_multiallelics` and `val_run_mt_for_wes` swapped (upstream 3.1.2 bug, harmless only when both are false). With `run_mt_for_wes = true` this silently skipped `bcftools norm --multiallelics` (leaving multiallelic records that make `genmod compound` 3.10.2 crash with `KeyError` and hang) and skipped Mutect2 MT calling for WES.
+
 ## 3.1.2 - Princess Peach (patch) [2026-07-06]
 
 ### `Fixed`
