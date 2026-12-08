@@ -3,9 +3,15 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## kisld fork (branch kisld-3.1.2)
+## 3.1.2-kisld.1 [2026-12-08]
 
-Local commits carried on top of upstream 3.1.2, replayed from the 2.6-era fork:
+### `Fixed`
+
+- `SVDB_MERGE` in `CALL_STRUCTURAL_VARIANTS` failed (bcftools exit 8) for family cases where not every member has a MitoSAlt call: the saltshaker VCF only has columns for members with a call, and `--same_order` then wrote mitosalt-only records with too few sample columns. New local module `PAD_SALTSHAKER_SAMPLES` gives the saltshaker VCF the sample columns and order of the case's manta VCF (`./.` for members without a call) before the merge; the mito-only path is unchanged.
+
+## 3.1.2-kisld [2026-09-25]
+
+Local commits on branch kisld-3.1.2, carried on top of upstream 3.1.2, replayed from the 2.6-era fork:
 
 ### `Added`
 
