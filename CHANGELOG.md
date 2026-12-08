@@ -25,6 +25,7 @@ Local commits carried on top of upstream 3.1.2, replayed from the 2.6-era fork:
 
 ### `Fixed`
 
+- `SVDB_MERGE` in `CALL_STRUCTURAL_VARIANTS` failed (bcftools exit 8) for family cases where not every member has a MitoSAlt call: the saltshaker VCF only has columns for members with a call, and `--same_order` then wrote mitosalt-only records with too few sample columns. New local module `PAD_SALTSHAKER_SAMPLES` gives the saltshaker VCF the sample columns and order of the case's manta VCF (`./.` for members without a call) before the merge; the mito-only path is unchanged.
 - `CALL_SNV` was called with `val_skip_split_multiallelics` and `val_run_mt_for_wes` swapped (upstream 3.1.2 bug, harmless only when both are false). With `run_mt_for_wes = true` this silently skipped `bcftools norm --multiallelics` (leaving multiallelic records that make `genmod compound` 3.10.2 crash with `KeyError` and hang) and skipped Mutect2 MT calling for WES.
 
 ## 3.1.2 - Princess Peach (patch) [2026-07-06]
