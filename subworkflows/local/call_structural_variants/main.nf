@@ -7,6 +7,7 @@ include { CALL_SV_GERMLINECNVCALLER } from '../call_sv_germlinecnvcaller'
 include { CALL_SV_MANTA             } from '../call_sv_manta'
 include { CALL_SV_MT                } from '../call_sv_MT'
 include { CALL_SV_TIDDIT            } from '../call_sv_tiddit'
+include { PAD_SALTSHAKER_SAMPLES    } from '../../../modules/local/pad_saltshaker_samples/main'
 include { SVDB_MERGE                } from '../../../modules/nf-core/svdb/merge/main'
 include { TABIX_TABIX               } from '../../../modules/nf-core/tabix/tabix/main'
 
@@ -112,9 +113,20 @@ workflow CALL_STRUCTURAL_VARIANTS {
             )
             .set { ch_sv_mt_out }
 
-            ch_sv_mt_out.saltshaker_vcf
-                .collect{ _meta, vcf -> vcf }
-                .set { ch_saltshaker_vcf }
+            if (!val_analysis_type.equals("mito")) {
+                // The saltshaker VCF only has columns for samples with a mitosalt call
+                // (often 1 of 3). svdb --same_order then writes records with too few columns
+                // and bcftools view fails. Pad to the sample columns/order of the manta VCF.
+                ch_manta_ref = ch_manta_vcf.map { v -> v instanceof List ? v[0] : v }
+                PAD_SALTSHAKER_SAMPLES (ch_sv_mt_out.saltshaker_vcf.combine(ch_manta_ref))
+                    .vcf
+                    .collect{ _meta, vcf -> vcf }
+                    .set { ch_saltshaker_vcf }
+            } else {
+                ch_sv_mt_out.saltshaker_vcf
+                    .collect{ _meta, vcf -> vcf }
+                    .set { ch_saltshaker_vcf }
+            }
             ch_publish_mt = ch_sv_mt_out.publish
             ch_svcaller_priority = ch_sv_mt_out.updated_priority
         }
