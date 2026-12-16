@@ -1,0 +1,117 @@
+nextflow_process {
+
+    name "Test Process PAD_SALTSHAKER_SAMPLES"
+    script "../main.nf"
+    process "PAD_SALTSHAKER_SAMPLES"
+    tag "modules"
+    tag "modules_local"
+    tag "pad_saltshaker_samples"
+
+    // Synthetic test data in tests/fixtures (nf-core test sample names, no real samples).
+    // manta_trio.vcf is the reference: its sample columns and their order are what
+    // SVDB_MERGE --same_order needs in every input. Missing samples come out as ./.:.
+    // (bcftools fills the remaining FORMAT fields).
+
+    test("trio, only the proband has a mitosalt call") {
+
+        when {
+            process {
+                """
+                input[0] = Channel.of([
+                    [ id:'justhusky' ],
+                    file("${moduleDir}/tests/fixtures/saltshaker_proband.vcf", checkIfExists: true),
+                    file("${moduleDir}/tests/fixtures/manta_trio.vcf", checkIfExists: true)
+                ])
+                """
+            }
+        }
+
+        then {
+            def lines   = path(process.out.vcf.get(0).get(1)).linesGzip.findAll { !it.startsWith("##") }
+            def header  = lines[0].split("\t")
+            def records = lines.drop(1).collect { it.split("\t") }
+            assertAll(
+                { assert process.success },
+                { assert header[9..-1] == ["earlycasualcaiman", "slowlycivilbuck", "hugelymodelbat"] },
+                { assert records.size() == 1 },
+                { assert records.every { it.size() == 12 } },
+                { assert records[0][0..1] == ["chrM", "14036"] },
+                { assert records[0][9..11] == ["./.:.", "./.:.", "0/1:8639,6"] }
+            )
+        }
+    }
+
+    test("two calls in a different order than the reference") {
+
+        when {
+            process {
+                """
+                input[0] = Channel.of([
+                    [ id:'justhusky' ],
+                    file("${moduleDir}/tests/fixtures/saltshaker_two_reordered.vcf", checkIfExists: true),
+                    file("${moduleDir}/tests/fixtures/manta_trio.vcf", checkIfExists: true)
+                ])
+                """
+            }
+        }
+
+        then {
+            def lines   = path(process.out.vcf.get(0).get(1)).linesGzip.findAll { !it.startsWith("##") }
+            def header  = lines[0].split("\t")
+            def records = lines.drop(1).collect { it.split("\t") }
+            assertAll(
+                { assert process.success },
+                { assert header[9..-1] == ["earlycasualcaiman", "slowlycivilbuck", "hugelymodelbat"] },
+                { assert records.size() == 1 },
+                { assert records[0][9..11] == ["0/1:950,30", "./.:.", "0/1:900,120"] }
+            )
+        }
+    }
+
+    test("sample not in the case fails") {
+
+        when {
+            process {
+                """
+                input[0] = Channel.of([
+                    [ id:'justhusky' ],
+                    file("${moduleDir}/tests/fixtures/saltshaker_unknown_sample.vcf", checkIfExists: true),
+                    file("${moduleDir}/tests/fixtures/manta_trio.vcf", checkIfExists: true)
+                ])
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert process.errorReport.contains("saltshaker VCF has samples not in the case: notinthecase") }
+            )
+        }
+    }
+
+    test("trio, proband only - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = Channel.of([
+                    [ id:'justhusky' ],
+                    file("${moduleDir}/tests/fixtures/saltshaker_proband.vcf", checkIfExists: true),
+                    file("${moduleDir}/tests/fixtures/manta_trio.vcf", checkIfExists: true)
+                ])
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert process.out.vcf.size() == 1 },
+                { assert file(process.out.vcf.get(0).get(1)).name == "justhusky_padded.vcf.gz" }
+            )
+        }
+    }
+}
